@@ -1,0 +1,44 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: northstar-slo
+  namespace: northstar
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: northstar.slo
+      interval: 30s
+      rules:
+        - record: northstar:sli_error_ratio:rate5m
+          expr: |
+            (
+              sum(rate(northstar_http_requests_total{status=~"5..",route!="/health/live",route!="/health/ready",route!="/metrics"}[5m]))
+              /
+              clamp_min(sum(rate(northstar_http_requests_total{route!="/health/live",route!="/health/ready",route!="/metrics"}[5m])), 1)
+            ) or vector(0)
+        - record: northstar:sli_error_ratio:rate1h
+          expr: |
+            (
+              sum(rate(northstar_http_requests_total{status=~"5..",route!="/health/live",route!="/health/ready",route!="/metrics"}[1h]))
+              /
+              clamp_min(sum(rate(northstar_http_requests_total{route!="/health/live",route!="/health/ready",route!="/metrics"}[1h])), 1)
+            ) or vector(0)
+        - alert: NorthstarFastBurn
+          expr: northstar:sli_error_ratio:rate5m > 0.0144 and northstar:sli_error_ratio:rate1h > 0.0144
+          for: 5m
+          labels:
+            severity: page
+            service: northstar-api
+          annotations:
+            summary: Northstar is consuming its monthly error budget too quickly
+            runbook_url: https://github.com/MazenElharmeel-spec/northstar-kubernetes-platform/blob/main/docs/runbooks/high-error-rate.md
+        - alert: NorthstarHighP95Latency
+          expr: histogram_quantile(0.95, sum by (le) (rate(northstar_http_request_duration_seconds_bucket{route!="/metrics"}[5m]))) > 0.3
+          for: 10m
+          labels:
+            severity: ticket
+            service: northstar-api
+          annotations:
+            summary: Northstar p95 request latency has exceeded 300 ms for 10 minutes
+            runbook_url: https://github.com/MazenElharmeel-spec/northstar-kubernetes-platform/blob/main/docs/runbooks/high-latency.md

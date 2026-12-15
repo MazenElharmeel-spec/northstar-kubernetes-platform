@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: northstar-canary-health
+  namespace: northstar
+spec:
+  metrics:
+    - name: error-ratio
+      initialDelay: 1m
+      interval: 1m
+      count: 3
+      successCondition: len(result) > 0 && asFloat(result[0]) <= 0.001
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: http://monitoring-kube-prometheus-prometheus.monitoring:9090
+          query: |
+            (
+              (sum(rate(northstar_http_requests_total{status=~"5..",rollouts_pod_template_hash="{{args.canary-hash}}"}[5m])) or vector(0))
+              /
+              clamp_min(sum(rate(northstar_http_requests_total{rollouts_pod_template_hash="{{args.canary-hash}}"}[5m])), 1)
+            )
+    - name: p95-latency
+      initialDelay: 1m
+      interval: 1m
+      count: 3
+      successCondition: len(result) > 0 && asFloat(result[0]) <= 0.3
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: http://monitoring-kube-prometheus-prometheus.monitoring:9090
+          query: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (
+                rate(northstar_http_request_duration_seconds_bucket{rollouts_pod_template_hash="{{args.canary-hash}}",route!="/metrics"}[5m])
+              )
+            )

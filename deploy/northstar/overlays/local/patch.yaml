@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: northstar-api
+  namespace: northstar
+spec:
+  replicas: 10
+  strategy:
+    canary:
+      steps:
+        - setWeight: 10
+        - pause:
+            duration: 1m
+        - setWeight: 50
+        - pause:
+            duration: 2m
+        - setWeight: 100

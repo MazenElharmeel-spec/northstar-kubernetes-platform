@@ -1,0 +1,8 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: northstar-api
+  namespace: northstar
+spec:
+  minReplicas: 6
+  maxReplicas: 30

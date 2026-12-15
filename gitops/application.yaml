@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: northstar-production
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/MazenElharmeel-spec/northstar-kubernetes-platform.git
+    targetRevision: main
+    path: deploy/northstar/overlays/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: northstar
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - PruneLast=true
+      - ApplyOutOfSyncOnly=true

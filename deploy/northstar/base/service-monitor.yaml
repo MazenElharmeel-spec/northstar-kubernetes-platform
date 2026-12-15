@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: northstar-api
+  namespace: northstar
+  labels:
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [northstar]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: northstar-api
+  podTargetLabels:
+    - rollouts-pod-template-hash
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 5s

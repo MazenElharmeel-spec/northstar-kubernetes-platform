@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: northstar-compute-budget
+  namespace: northstar
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 4Gi
+    limits.cpu: "8"
+    limits.memory: 8Gi
+    pods: "30"
+    services: "10"
+    persistentvolumeclaims: "0"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: northstar-container-defaults
+  namespace: northstar
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 96Mi
+      default:
+        cpu: 500m
+        memory: 256Mi
+      min:
+        cpu: 25m
+        memory: 32Mi
+      max:
+        cpu: "2"
+        memory: 2Gi

@@ -1,0 +1,81 @@
+name: build-and-scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: northstar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manifests:
+    name: Render Kubernetes manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Render local overlay
+        run: kubectl kustomize deploy/northstar/overlays/local > /tmp/northstar-local.yaml
+      - name: Render production overlay
+        run: kubectl kustomize deploy/northstar/overlays/production > /tmp/northstar-production.yaml
+      - name: Check Python syntax
+        run: python3 -m py_compile app/server.py scripts/generate_traffic.py
+
+  image:
+    name: Build, scan, and sign image
+    needs: manifests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v4
+      - name: Build local image for scanning
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: northstar-api:${{ github.sha }}
+      - name: Scan image for fixable critical and high vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: northstar-api:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish immutable image
+        if: github.event_name == 'push'
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/mazenelharmeel-spec/northstar-kubernetes-platform:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          sbom: true
+          provenance: mode=max
+      - name: Install Cosign
+        if: github.event_name == 'push'
+        uses: sigstore/cosign-installer@v3.10.0
+      - name: Sign image digest with GitHub OIDC identity
+        if: github.event_name == 'push'
+        env:
+          IMAGE: ghcr.io/mazenelharmeel-spec/northstar-kubernetes-platform
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
