@@ -18,7 +18,7 @@ jobs:
     name: Render Kubernetes manifests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Render local overlay
         run: kubectl kustomize deploy/northstar/overlays/local > /tmp/northstar-local.yaml
       - name: Render production overlay
@@ -35,7 +35,7 @@ jobs:
       packages: write
       id-token: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - name: Build local image for scanning
         uses: docker/build-push-action@v7
